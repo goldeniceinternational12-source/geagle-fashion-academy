@@ -272,8 +272,8 @@ function Navbar() {
             hidden lg:flex
             items-center
             justify-end
-            gap-2
-            xl:gap-5
+            gap-4
+            xl:gap-6
             2xl:gap-7
           "
           aria-label="Main navigation"
@@ -286,8 +286,8 @@ function Navbar() {
               className={({ isActive }) =>
                 `
                   whitespace-nowrap
-                  text-xs
-                  xl:text-sm
+                  text-sm
+                  xl:text-base
                   font-medium
                   transition-colors
                   ${
@@ -2152,3 +2152,4 @@ export default function App() {
     </BrowserRouter>
   );
 }
+
