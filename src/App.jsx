@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 
 import {
   BrowserRouter,
@@ -57,37 +57,31 @@ const navigation = [
 
 function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-3">
-
-      <div className="w-12 h-12 rounded-full border-2 border-gold flex items-center justify-center overflow-hidden bg-ivory">
-
+    <Link
+      to="/"
+      className="flex items-center gap-3 shrink-0"
+      aria-label="G'EAGLE Fashion Designing Academy - Home"
+    >
+      <div className="w-16 h-16 md:w-20 md:h-20 flex items-center justify-center">
         <img
           src="/images/logo.png"
-          alt="G'EAGLE logo"
+          alt="G'EAGLE Fashion Designing Academy Logo"
           className="w-full h-full object-contain"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
         />
-
       </div>
 
-      <div>
-
-        <h2 className="text-2xl font-bold text-burgundy">
+      <div className="flex flex-col">
+        <h2 className="text-2xl md:text-3xl font-bold text-burgundy leading-tight">
           G'EAGLE
         </h2>
 
-        <p className="text-xs text-gray-600">
+        <p className="text-xs md:text-sm font-medium text-gray-600">
           Fashion Designing Academy
         </p>
-
       </div>
-
     </Link>
   );
 }
-
 
 // ============================================
 // NAVBAR
@@ -254,7 +248,7 @@ function Footer() {
 
       <p className="text-center text-gray-400 border-t border-gray-700 mt-8 pt-5">
 
-        © {new Date().getFullYear()} G'EAGLE Fashion Designing Academy.
+        Â© {new Date().getFullYear()} G'EAGLE Fashion Designing Academy.
         All rights reserved.
 
       </p>
@@ -1169,7 +1163,7 @@ function StaffLogin() {
           e.preventDefault();
 
           toast(
-            "Preview only — no authentication performed."
+            "Preview only â€” no authentication performed."
           );
 
           navigate(
@@ -1488,7 +1482,7 @@ function AdminLayout() {
 
         <div className="mb-5 text-sm text-gray-600">
 
-          Frontend preview — authentication and database not connected.
+          Frontend preview â€” authentication and database not connected.
 
         </div>
 
@@ -1759,7 +1753,7 @@ function InstructorDashboard() {
 
         <p className="text-gray-600 mt-2">
 
-          Frontend preview — not authenticated.
+          Frontend preview â€” not authenticated.
 
         </p>
 
