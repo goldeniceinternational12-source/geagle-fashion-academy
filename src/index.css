@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-burgundy: #6D1538;
+  --color-gold: #C5A46D;
+  --color-ivory: #FAF7F2;
+  --color-charcoal: #1C1C1C;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #FAF7F2;
+  color: #1C1C1C;
+}
+
+h1, h2, h3 {
+  font-family: Georgia, serif;
+}
+
+button, a {
+  cursor: pointer;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2
+  bg-burgundy text-white px-6 py-3 rounded-lg
+  font-semibold transition hover:bg-[#501029];
+}
+
+.btn-gold {
+  @apply inline-flex items-center justify-center gap-2
+  bg-gold text-charcoal px-6 py-3 rounded-lg
+  font-semibold transition hover:bg-[#d6b983];
+}
+
+.section-title {
+  @apply text-3xl md:text-5xl font-bold text-burgundy;
+}
+
+.section-label {
+  @apply uppercase tracking-[0.2em] text-sm
+  font-semibold text-burgundy;
+}
+
+.form-input {
+  @apply w-full border border-gray-300 rounded-lg
+  px-4 py-3 bg-white focus:outline-none
+  focus:border-burgundy;
+}
+
+.content-container {
+  @apply max-w-7xl mx-auto px-5 md:px-8;
+}
+
+.panel {
+  @apply bg-white rounded-2xl border border-gray-200
+  shadow-sm p-6;
+}
