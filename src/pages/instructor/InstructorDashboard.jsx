@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import {
   LayoutDashboard,
   BookOpen,
@@ -12,6 +12,8 @@ import {
   LogOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import InstructorAssignments from "./InstructorAssignments";
+import InstructorMaterials from "./InstructorMaterials";
 
 const menuItems = [
   { name: "Overview", icon: LayoutDashboard },
@@ -151,12 +153,19 @@ export default function InstructorDashboard() {
           </>
         ) : (
           <section className="rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-[#6D1538]">
+            <h2 className="mb-5 text-xl font-bold text-[#6D1538]">
               {active}
             </h2>
-            <p className="mt-3 text-gray-500">
-              No records available yet.
-            </p>
+
+            {active === "Assignments" ? (
+              <InstructorAssignments />
+            ) : active === "Training Materials" ? (
+              <InstructorMaterials />
+            ) : (
+              <p className="mt-3 text-gray-500">
+                No records available yet.
+              </p>
+            )}
           </section>
         )}
       </main>
