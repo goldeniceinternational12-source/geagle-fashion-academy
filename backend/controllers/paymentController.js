@@ -1,16 +1,53 @@
+
 const prisma = require("../config/database");
-const fs = require("fs");
-const path = require("path");
-const crypto = require("crypto");
 
-const receiptDir = path.join(__dirname, "../uploads/payment-receipts");
+const {
+  createPrivateUpload,
+  verifyPrivateUpload,
+  streamPrivateBlob,
+  deletePrivateBlob
+} = require("../utils/blobStorage");
 
-fs.mkdirSync(receiptDir, { recursive: true });
+const MAX_RECEIPT_SIZE = 5 * 1024 * 1024;
 
 const paymentInclude = {
   course: { select: { id: true, title: true, price: true } },
   student: { select: { id: true, fullName: true, email: true } }
 };
+
+async function checkPaymentEligibility(studentId, courseId) {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId }
+  });
+
+  if (!course) {
+    throw new Error("Course not found.");
+  }
+
+  const settings = await prisma.paymentSettings.findUnique({
+    where: { id: "default" }
+  });
+
+  if (!settings) {
+    throw new Error("The administrator has not configured bank details.");
+  }
+
+  const existing = await prisma.payment.findFirst({
+    where: {
+      studentId,
+      courseId,
+      status: { in: ["PENDING", "VERIFIED"] }
+    }
+  });
+
+  if (existing) {
+    throw new Error(
+      "A pending or verified payment already exists for this course."
+    );
+  }
+
+  return course;
+}
 
 exports.getSettings = async (req, res) => {
   const settings = await prisma.paymentSettings.findUnique({
@@ -55,83 +92,89 @@ exports.getStudentPayments = async (req, res) => {
   return res.json({ success: true, payments });
 };
 
-exports.submitPayment = async (req, res) => {
+exports.createReceiptUploadUrl = async (req, res) => {
   const courseId = String(req.body.courseId || "").trim();
   const reference = String(req.body.reference || "").trim();
+  const contentType = String(req.body.contentType || "");
+  const size = Number(req.body.size);
 
-  if (!courseId || !reference || !req.file) {
+  if (!courseId || !reference) {
     return res.status(400).json({
       success: false,
-      message: "Select a course, enter the transfer reference and upload a receipt."
+      message: "Select a course and enter the transfer reference."
     });
   }
 
-  const course = await prisma.course.findUnique({
-    where: { id: courseId }
-  });
-
-  if (!course) {
-    return res.status(404).json({
-      success: false,
-      message: "Course not found."
-    });
-  }
-
-  const settings = await prisma.paymentSettings.findUnique({
-    where: { id: "default" }
-  });
-
-  if (!settings) {
-    return res.status(400).json({
-      success: false,
-      message: "The administrator has not configured bank details."
-    });
-  }
-
-  const existing = await prisma.payment.findFirst({
-    where: {
-      studentId: req.user.id,
-      courseId,
-      status: { in: ["PENDING", "VERIFIED"] }
-    }
-  });
-
-  if (existing) {
-    return res.status(409).json({
-      success: false,
-      message: "A pending or verified payment already exists for this course."
-    });
-  }
-
-  const extensions = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "application/pdf": ".pdf"
-  };
-
-  const ext = extensions[req.file.mimetype];
-
-  if (!ext) {
+  if (!["image/jpeg", "image/png", "application/pdf"].includes(contentType)) {
     return res.status(400).json({
       success: false,
       message: "Only JPG, PNG and PDF receipts are allowed."
     });
   }
 
-  const receiptKey = crypto.randomUUID() + ext;
-  const receiptPath = path.join(receiptDir, receiptKey);
+  try {
+    await checkPaymentEligibility(req.user.id, courseId);
 
-  fs.writeFileSync(receiptPath, req.file.buffer);
+    const upload = await createPrivateUpload({
+      folder: "receipts",
+      userId: req.user.id,
+      purpose: "payment-receipt",
+      contentType,
+      fileSize: size,
+      maxSize: MAX_RECEIPT_SIZE,
+      claims: {
+        role: "STUDENT",
+        courseId,
+        reference
+      }
+    });
+
+    return res.json({
+      success: true,
+      ...upload
+    });
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: error.message || "Unable to prepare receipt upload."
+    });
+  }
+};
+
+exports.completeReceiptUpload = async (req, res) => {
+  let pathname;
 
   try {
+    const { payload } = await verifyPrivateUpload(
+      req.body.uploadIntent,
+      req.user.id,
+      "payment-receipt"
+    );
+
+    pathname = payload.pathname;
+
+    if (req.user.role !== "STUDENT") {
+      await deletePrivateBlob(pathname);
+
+      return res.status(403).json({
+        success: false,
+        message: "Student access required."
+      });
+    }
+
+    const course = await checkPaymentEligibility(
+      req.user.id,
+      payload.courseId
+    );
+
     const payment = await prisma.payment.create({
       data: {
         studentId: req.user.id,
-        courseId,
+        courseId: payload.courseId,
         amount: course.price,
-        reference,
-        receiptKey,
-        receiptMimeType: req.file.mimetype,
+        reference: payload.reference,
+        receiptKey: pathname,
+        receiptMimeType: payload.contentType,
         status: "PENDING"
       },
       include: paymentInclude
@@ -143,8 +186,14 @@ exports.submitPayment = async (req, res) => {
       payment
     });
   } catch (error) {
-    fs.unlinkSync(receiptPath);
-    throw error;
+    if (pathname) await deletePrivateBlob(pathname);
+
+    console.error("Payment receipt:", error);
+
+    return res.status(400).json({
+      success: false,
+      message: error.message || "Unable to submit payment receipt."
+    });
   }
 };
 
@@ -218,17 +267,20 @@ exports.viewReceipt = async (req, res) => {
     });
   }
 
-  const filePath = path.join(receiptDir, path.basename(payment.receiptKey));
+  try {
+    await streamPrivateBlob(
+      payment.receiptKey,
+      res,
+      payment.receiptMimeType
+    );
+  } catch (error) {
+    console.error("Receipt retrieval:", error);
 
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({
-      success: false,
-      message: "Receipt file is unavailable."
-    });
+    if (!res.headersSent) {
+      return res.status(404).json({
+        success: false,
+        message: "Receipt file is unavailable."
+      });
+    }
   }
-
-  res.setHeader("Content-Type", payment.receiptMimeType || "application/octet-stream");
-  res.setHeader("Content-Disposition", "inline");
-  res.setHeader("Cache-Control", "no-store");
-  return res.sendFile(filePath);
 };

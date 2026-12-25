@@ -1,9 +1,5 @@
+﻿
 const express = require("express");
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
-
 const controller = require("../controllers/materialController");
 
 const {
@@ -13,67 +9,40 @@ const {
 
 const router = express.Router();
 
-const uploadDir = path.resolve(
-  __dirname,
-  "../uploads/materials"
-);
-
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: uploadDir,
-
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, crypto.randomUUID() + ext);
-  }
-});
-
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: 100 * 1024 * 1024,
-    files: 1
-  },
-  fileFilter: (req, file, cb) => {
-    const allowed =
-      file.mimetype.startsWith("image/") ||
-      file.mimetype === "application/pdf" ||
-      file.mimetype.startsWith("video/");
-
-    if (!allowed) {
-      return cb(new Error("Only pictures, PDFs and videos are allowed."));
-    }
-
-    cb(null, true);
-  }
-});
+const handle = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
 
 router.get(
   "/courses",
   authenticate,
   instructorOnly,
-  controller.getCourses
+  handle(controller.getCourses)
 );
 
 router.post(
-  "/upload",
+  "/upload-url",
   authenticate,
   instructorOnly,
-  upload.single("file"),
-  controller.uploadMaterial
+  handle(controller.createUploadUrl)
+);
+
+router.post(
+  "/complete",
+  authenticate,
+  instructorOnly,
+  handle(controller.completeUpload)
 );
 
 router.get(
   "/:id/file",
   authenticate,
-  controller.getFile
+  handle(controller.getFile)
 );
 
 router.get(
   "/student",
   authenticate,
-  controller.getStudentMaterials
+  handle(controller.getStudentMaterials)
 );
 
 module.exports = router;
